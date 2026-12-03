@@ -128,6 +128,7 @@ lottery-predict-skill/
 │   └── _check_eval.py    # 诚实打分：集合命中 + 随机基线 + z/p
 ├── README.md
 ├── README.en.md
+├── LICENSE               # MIT，仅覆盖本仓库原创代码
 ├── NOTICE                # 上游归属与版权说明
 └── .gitignore
 ```
@@ -147,10 +148,12 @@ lottery-predict-skill/
 
 ## 许可证与归属
 
-- **上游**：`zepen/predict_Lottery_ticket` **未提供开源许可证**，版权归原作者 zepen 所有。本项目不复制、不分发其代码，因此不涉及对上游代码的再分发。
-- **本项目原创部分**（`SKILL.md`、`scripts/`、文档）：许可证尚未确定，见仓库根目录说明。
+- **本项目原创部分**（`SKILL.md`、`scripts/`、文档）：[MIT License](LICENSE)，`Copyright (c) 2026 chensida1996`。
+- **上游** `zepen/predict_Lottery_ticket`：**未提供开源许可证**，版权归原作者 zepen 所有。其代码**不在本仓库内**，本项目的 MIT 许可**不覆盖、也不授予对上游代码的任何权利**。本项目不复制、不分发其代码，因此不涉及对上游代码的再分发。
 
-**本项目不是上游官方版本，与上游作者无隶属或合作关系。**
+换句话说：MIT 只覆盖本仓库自己写的那一层（编排、补丁、打分、文档）。不要据此认为上游代码也可以自由使用 —— 上游没有许可证，用它需要直接联系原作者。
+
+**本项目不是上游官方版本，与上游作者无隶属、合作或背书关系。**
 
 ---
 

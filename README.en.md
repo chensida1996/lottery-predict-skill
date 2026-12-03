@@ -65,9 +65,11 @@ several times before drawing conclusions.
 
 ## License and attribution
 
-- **Upstream**: no license, all rights reserved by author zepen. No upstream code is
-  redistributed here.
-- **Original parts of this repository** (`SKILL.md`, `scripts/`, docs): license not yet decided.
+- **Original parts of this repository** (`SKILL.md`, `scripts/`, docs): [MIT License](LICENSE),
+  `Copyright (c) 2026 chensida1996`.
+- **Upstream** `zepen/predict_Lottery_ticket`: **no license**, all rights reserved by author
+  zepen. Its code is **not in this repository**, and this project's MIT license does **not**
+  cover it or grant any rights over it. No upstream code is redistributed here.
 
 ## Disclaimer
 

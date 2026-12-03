@@ -1,0 +1,38 @@
+MIT License
+
+Copyright (c) 2026 chensida1996
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Scope note / 适用范围说明
+
+This MIT license applies ONLY to the original code and documentation of this
+repository (SKILL.md, scripts/, README.md, README.en.md, NOTICE).
+
+It does NOT apply to, and does NOT grant any rights over, the upstream project
+"predict_Lottery_ticket" by zepen (https://github.com/zepen/predict_Lottery_ticket).
+That upstream project ships no license and its code is NOT included in this
+repository; the setup command only clones it at runtime on the user's own
+machine. All rights to the upstream code remain with its author.
+
+本 MIT 许可仅覆盖本仓库的原创代码与文档。上游项目
+zepen/predict_Lottery_ticket 未提供许可证，其代码不在本仓库内，本许可不授予
+对上游代码的任何权利；上游版权归其作者所有。
