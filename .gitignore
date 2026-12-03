@@ -1,0 +1,41 @@
+# 虚拟环境与依赖
+.venv/
+venv/
+env/
+*.pyc
+__pycache__/
+*.egg-info/
+
+# 运行工作目录（克隆的上游代码、日志、模型、数据、预测结果全部在里面）
+work/
+repo/
+
+# 抓取的数据与模型产物
+data/
+model/
+predictions/
+*.csv
+*.ckpt
+*.ckpt.meta
+*.ckpt.index
+*.ckpt.data-00000-of-00001
+*.h5
+*.pb
+*.pkl
+*.npz
+
+# 日志
+logs/
+*.log
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 密钥
+.env
+.env.*
+*.pem
+*.key

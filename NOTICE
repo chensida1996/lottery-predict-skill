@@ -1,0 +1,35 @@
+NOTICE — 版权与来源归属
+========================
+
+本项目（lottery-predict-skill）是一个「编排 + 打分」层（skill wrapper），
+上游研究项目为：
+
+    项目：predict_Lottery_ticket
+    作者：zepen（https://github.com/zepen）
+    地址：https://github.com/zepen/predict_Lottery_ticket
+    默认分支：master
+
+一、本仓库不包含上游代码
+------------------------
+上游仓库未提供任何开源许可证（无 LICENSE 文件，GitHub API 的 license 字段为
+null），即默认「保留所有权利」。因此本仓库**不复制、不打包、不再分发**上游的
+任何源代码或数据。
+
+`scripts/lottery.py setup` 会在用户本机运行时用 `git clone` 从上述地址拉取上游
+代码到本地工作目录（默认 `./work/repo`），该副本只存在于用户机器上，不进入本
+仓库、不随本仓库分发。
+
+上游的版权归原作者 zepen 所有。本项目不对上游代码主张任何权利，也未改变其
+许可状态。
+
+二、本仓库原创的部分
+--------------------
+`SKILL.md`、`scripts/lottery.py`、`scripts/_check_eval.py` 及文档为本项目原创，
+用于：组织上游的安装与运行流程、修补上游的已知缺陷、以及用正确的统计口径对
+模型结果打分。
+
+原创部分的许可状态见 README 的「许可证与归属」一节。
+
+三、免责
+--------
+本项目仅用于技术研究与娱乐，不构成任何投注建议。彩票开奖是独立随机事件。
