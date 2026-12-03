@@ -125,7 +125,9 @@ lottery-predict-skill/
 ├── SKILL.md              # 技能定义：触发条件、用法、排错、已知缺陷
 ├── scripts/
 │   ├── lottery.py        # 驱动：setup / data / train / predict / check
-│   └── _check_eval.py    # 诚实打分：集合命中 + 随机基线 + z/p
+│   ├── _check_eval.py    # 诚实打分：集合命中 + 随机基线 + z/p
+│   └── check_upstream.py # 巡检：上游有没有更新、补丁会不会失效
+├── upstream.lock.json    # 锁定的上游提交（本项目验证过的那一版）
 ├── README.md
 ├── README.en.md
 ├── LICENSE               # MIT，仅覆盖本仓库原创代码
@@ -136,6 +138,28 @@ lottery-predict-skill/
 运行时产生的 `work/`（上游克隆、虚拟环境、日志、数据、模型）全部被 `.gitignore` 排除，不会进入版本库。
 
 ---
+
+## 跟踪上游更新
+
+上游是别人在维护的项目，会变；本项目又靠字符串匹配给上游打补丁，所以上游一改就可能失效。为此仓库里带了一个巡检脚本：
+
+```bash
+python scripts/check_upstream.py           # 检查：无变化退出 0，有变化退出 10
+python scripts/check_upstream.py --json    # 机器可读
+python scripts/check_upstream.py --update  # 确认兼容后把新 HEAD 写回锁文件
+```
+
+它做三件事：
+
+1. 用 `git ls-remote` 取上游 `master` 最新提交，和 [`upstream.lock.json`](upstream.lock.json) 里锁定的提交比对；
+2. 有变化时，列出新增提交、改动文件，并标出其中**影响本项目**的（`run_predict.py` / `requirements.txt` / `config.py` / `modeling.py` / `get_data.py`）；
+3. 在**新版文件**上逐个核对补丁锚点还在不在 —— `✓ 可打` / `= 上游已自行修复` / `✗ 锚点消失，需重写补丁`。
+
+发现上游更新后的处理顺序：先看补丁锚点，再看依赖钉版本（上游若把 TensorFlow 挪到 2.16+，Windows 那套 `WIN_STACK` 要重新验证），然后改代码、跑 `py_compile`、更新 `upstream.lock.json`，最后提交。
+
+当前锁定：`20ad8d2`（2026-12-02）。这一版相对上次验证的 `f619780` 只改了 README 里的一行 QQ 群号，补丁不受影响。
+
+> 注意：`upstream.lock.json` 记录的是「本仓库验证过的上游版本」，不是「上游最新版本」。`--update` 应该在上游改动**确认兼容之后**再执行，否则巡检会假装没变化。
 
 ## 已知限制
 
