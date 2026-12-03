@@ -126,7 +126,9 @@ lottery-predict-skill/
 ├── scripts/
 │   ├── lottery.py        # 驱动：setup / data / train / predict / check
 │   ├── _check_eval.py    # 诚实打分：集合命中 + 随机基线 + z/p
-│   └── check_upstream.py # 巡检：上游有没有更新、补丁会不会失效
+│   ├── check_upstream.py # 巡检：上游有没有更新、补丁会不会失效
+│   └── schedule-checks/
+│       └── lottery-predict-skill.mjs   # 定时任务的前置闸门（无变化就直接跳过）
 ├── upstream.lock.json    # 锁定的上游提交（本项目验证过的那一版）
 ├── README.md
 ├── README.en.md
@@ -160,6 +162,10 @@ python scripts/check_upstream.py --update  # 确认兼容后把新 HEAD 写回�
 当前锁定：`20ad8d2`（2026-12-02）。这一版相对上次验证的 `f619780` 只改了 README 里的一行 QQ 群号，补丁不受影响。
 
 > 注意：`upstream.lock.json` 记录的是「本仓库验证过的上游版本」，不是「上游最新版本」。`--update` 应该在上游改动**确认兼容之后**再执行，否则巡检会假装没变化。
+
+### 自动巡检
+
+`scripts/schedule-checks/lottery-predict-skill.mjs` 是一个前置闸门：它跑上面的检查脚本，**上游没变化就以退出码 2 让本轮空转**（不启动模型、不消耗额度），只有真有更新才放行给 agent 去判断要不要适配。配合每周定时任务使用，平时完全安静。
 
 ## 已知限制
 

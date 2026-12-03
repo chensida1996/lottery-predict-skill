@@ -30,6 +30,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lottery import PATCHES, REPO_URL  # noqa: E402
 
+# Windows 下 stdout 被管道重定向时默认走 GBK，中文会乱码；统一成 UTF-8。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    except Exception:  # noqa: BLE001
+        pass
+
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = ROOT / "upstream.lock.json"
 BRANCH = "master"
@@ -162,8 +169,7 @@ def main() -> int:
     now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
     if head == pinned:
-        lock["checked_at"] = now
-        LOCK.write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        # 无变化时不要回写锁文件：每周巡检都改 checked_at 会让工作区永远处于脏状态。
         if args.json:
             print(json.dumps({"changed": False, "sha": head, "checked_at": now}, ensure_ascii=False))
         else:
