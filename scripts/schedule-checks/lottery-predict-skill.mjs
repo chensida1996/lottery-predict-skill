@@ -23,7 +23,7 @@ if (r.status === 0) {
   process.exit(2);
 }
 
-// 10 = 上游有更新 → 放行，交给 agent 判断要不要适配
+// 10 = 上游有更新 → 放行，交给 agent 在 upstream-sync/<日期> 分支上适配并开 PR（不直接动 main）
 if (r.status === 10) {
   console.log('CINDY_PRECHECK_OK');
   process.exit(0);

@@ -157,7 +157,7 @@ python scripts/check_upstream.py --update  # 确认兼容后把新 HEAD 写回�
 2. 有变化时，列出新增提交、改动文件，并标出其中**影响本项目**的（`run_predict.py` / `requirements.txt` / `config.py` / `modeling.py` / `get_data.py`）；
 3. 在**新版文件**上逐个核对补丁锚点还在不在 —— `✓ 可打` / `= 上游已自行修复` / `✗ 锚点消失，需重写补丁`。
 
-发现上游更新后的处理顺序：先看补丁锚点，再看依赖钉版本（上游若把 TensorFlow 挪到 2.16+，Windows 那套 `WIN_STACK` 要重新验证），然后改代码、跑 `py_compile`、更新 `upstream.lock.json`，最后提交。
+发现上游更新后的处理顺序：先看补丁锚点，再看依赖钉版本（上游若把 TensorFlow 挪到 2.16+，Windows 那套 `WIN_STACK` 要重新验证），然后改代码、跑 `py_compile`、更新 `upstream.lock.json`，最后**开分支提 PR**（见下节）。
 
 当前锁定：`20ad8d2`（2026-12-02）。这一版相对上次验证的 `f619780` 只改了 README 里的一行 QQ 群号，补丁不受影响。
 
@@ -165,7 +165,36 @@ python scripts/check_upstream.py --update  # 确认兼容后把新 HEAD 写回�
 
 ### 自动巡检
 
-`scripts/schedule-checks/lottery-predict-skill.mjs` 是一个前置闸门：它跑上面的检查脚本，**上游没变化就以退出码 2 让本轮空转**（不启动模型、不消耗额度），只有真有更新才放行给 agent 去判断要不要适配。配合每周定时任务使用，平时完全安静。
+`scripts/schedule-checks/lottery-predict-skill.mjs` 是一个前置闸门：它跑上面的检查脚本，**上游没变化就以退出码 2 让本轮空转**（不启动模型、不消耗额度），只有真有更新才放行给 agent 去判断要不要适配；检查本身出错（网络失败等）以退出码 1 阻止本轮并记一次失败，避免静默漏检。配合每周定时任务使用，平时完全安静。
+
+### 适配流程：一律走分支 + PR
+
+巡检发现上游有更新时，**不会直接改 `main`**，哪怕只是 README 里改了一行群号。固定流程：
+
+```bash
+git switch main && git pull --ff-only
+git switch -c upstream-sync/2026-12-07          # 日期取当天
+
+# 按影响范围改：补丁锚点 / 锁文件 / README 缺陷表
+python scripts/check_upstream.py --update       # 无影响时只需这一步
+python -m py_compile scripts/lottery.py scripts/_check_eval.py scripts/check_upstream.py
+
+git commit -am "chore: sync upstream <old> -> <new>"
+git push -u origin upstream-sync/2026-12-07
+gh pr create --base main --head upstream-sync/2026-12-07 \
+  --title "chore: sync upstream <old> -> <new>" --body-file <(…)
+```
+
+PR 正文必须写清四件事，缺一不可：
+
+1. **上游旧 / 新 commit**（含提交信息与日期）；
+2. **受影响文件**，并标出其中影响本项目的（`run_predict.py` / `requirements.txt` / `config.py` / `modeling.py` / `get_data.py`）；
+3. **补丁锚点检查结果**，逐条列出 `✓ 可打` / `= 上游已修复` / `✗ 需重写`；
+4. **跑过的检查、未验证项、风险**。
+
+PR 只创建、不合并：**不会自动 merge、不会打 tag、不会发 Release**，等人工审。上游没有变化时不会产生任何分支或 PR。
+
+> 之所以连「只改了一行 README」也要走 PR：这类改动最容易让人以为「反正没影响」，但恰恰是唯一能验证补丁锚点是否还健在的机会，留一条 PR 记录比事后猜便宜。
 
 ## 已知限制
 
