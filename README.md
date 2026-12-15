@@ -159,7 +159,7 @@ python scripts/check_upstream.py --update  # 确认兼容后把新 HEAD 写回�
 
 发现上游更新后的处理顺序：先看补丁锚点，再看依赖钉版本（上游若把 TensorFlow 挪到 2.16+，Windows 那套 `WIN_STACK` 要重新验证），然后改代码、跑 `py_compile`、更新 `upstream.lock.json`，最后**开分支提 PR**（见下节）。
 
-当前锁定：`20ad8d2`（2026-12-02）。这一版相对上次验证的 `f619780` 只改了 README 里的一行 QQ 群号，补丁不受影响。
+当前锁定：`f500eb1`（2026-12-11）。这一版相对上次验证的 `20ad8d2` 有 2 个提交（`47fdd27`、`f500eb1`，2026-12-05 / 12-11），只动了上游 `README.md` 与 `img/logo.png`（去掉 README 顶部 logo 引用、把在线预测地址改成 `https://ai-spinach.xyz/`、更新日志加空行）；`run_predict.py` / `requirements.txt` / `config.py` / `modeling.py` / `get_data.py` 全部未变，补丁锚点仍在，不受影响。
 
 > 注意：`upstream.lock.json` 记录的是「本仓库验证过的上游版本」，不是「上游最新版本」。`--update` 应该在上游改动**确认兼容之后**再执行，否则巡检会假装没变化。
 
