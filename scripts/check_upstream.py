@@ -147,17 +147,45 @@ def requirement_delta(sha: str, local_repo: Path | None) -> list[str]:
     return [pins[k] for k in watched if k in pins]
 
 
+def read_lock(ref: str, lock_path: str | None):
+    """按优先级取锁文件：--lock 指定文件 > git ref（如 origin/main）> 工作区本地 upstream.lock.json。
+
+    目的：锁基准不再由「脚本位置 / 当前工作区分支」隐式决定，巡检结论不随 checkout 的分支漂移。
+    旧调用方式（不传任何参数）依然可用：读不到 ref 时回退到脚本同目录的本地锁文件。
+    返回 (lock_dict, source_desc)。
+    """
+    if lock_path:
+        p = Path(lock_path).expanduser()
+        return json.loads(p.read_text(encoding="utf-8")), f"file:{p}"
+
+    spec = f"{ref}:upstream.lock.json"
+    try:
+        out = subprocess.run(
+            ["git", "show", spec],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=30,
+        )
+        if out.returncode == 0 and out.stdout.strip():
+            return json.loads(out.stdout), f"git:{spec}"
+    except (subprocess.SubprocessError, OSError):
+        pass
+
+    return json.loads(LOCK.read_text(encoding="utf-8")), f"file:{LOCK}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="检查上游仓库是否有更新")
     ap.add_argument("--json", action="store_true", help="输出机器可读 JSON")
     ap.add_argument("--update", action="store_true", help="把当前上游 HEAD 写回锁文件")
+    ap.add_argument("--ref", default="origin/main", help="锁基准的 git ref（默认 origin/main）")
+    ap.add_argument("--lock", default=None, help="锁文件路径（给出时优先于 --ref）")
     args = ap.parse_args()
 
     try:
-        lock = json.loads(LOCK.read_text(encoding="utf-8"))
+        lock, lock_source = read_lock(args.ref, args.lock)
     except Exception as exc:  # noqa: BLE001
-        log(f"[upstream] ✗ 读不到锁文件 {LOCK}: {exc}")
+        log(f"[upstream] ✗ 读不到锁文件（ref={args.ref}）: {exc}")
         return EXIT_ERROR
+    log(f"[upstream] 锁基准：{lock_source}（pinned={lock.get('sha', '?')[:7]}）")
 
     try:
         head = remote_head()
@@ -171,7 +199,7 @@ def main() -> int:
     if head == pinned:
         # 无变化时不要回写锁文件：每周巡检都改 checked_at 会让工作区永远处于脏状态。
         if args.json:
-            print(json.dumps({"changed": False, "sha": head, "checked_at": now}, ensure_ascii=False))
+            print(json.dumps({"changed": False, "sha": head, "checked_at": now, "lock_source": lock_source}, ensure_ascii=False))
         else:
             log(f"[upstream] 无变化，仍停在 {head[:7]}（{lock.get('date', '?')}）")
         return EXIT_OK
@@ -196,6 +224,7 @@ def main() -> int:
         "patches": patches,
         "upstream_requirements": reqs,
         "checked_at": now,
+        "lock_source": lock_source,
     }
 
     if args.json:
@@ -222,7 +251,7 @@ def main() -> int:
     if args.update:
         lock.update({"sha": head, "date": commits[-1]["date"] if commits else now, "checked_at": now})
         LOCK.write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        log(f"[upstream] 锁文件已更新到 {head[:7]}")
+        log(f"[upstream] 锁文件已更新到 {head[:7]}（写入 {LOCK}；判定基准 {lock_source}）")
 
     return EXIT_CHANGED
 
