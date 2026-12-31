@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""上游变更检查：对比 upstream.lock.json 与本项目依赖的上游 HEAD。
+"""上游变更检查：对比 upstream.lock.json 与本项目依赖的 KittenCN 上游 HEAD。
 
 用途：定时巡检。没变化就安静退出；有变化就列出「变了什么、会不会打断我们的补丁」，
 交给上层决定是否优化。零第三方依赖，只用标准库 + git。
@@ -28,9 +28,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lottery import PATCHES, REPO_URL  # noqa: E402
+from lottery import PATCHES, REPO_URL, UPSTREAM_BRANCH  # noqa: E402
 
-# Windows 下 stdout 被管道重定向时默认走 GBK，中文会乱码；统一成 UTF-8。
 for _stream in (sys.stdout, sys.stderr):
     try:
         _stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
@@ -39,12 +38,23 @@ for _stream in (sys.stdout, sys.stderr):
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = ROOT / "upstream.lock.json"
-BRANCH = "master"
-API = "https://api.github.com/repos/zepen/predict_Lottery_ticket"
-RAW = "https://raw.githubusercontent.com/zepen/predict_Lottery_ticket"
+BRANCH = UPSTREAM_BRANCH
+API = "https://api.github.com/repos/KittenCN/predict_Lottery_ticket"
+RAW = "https://raw.githubusercontent.com/KittenCN/predict_Lottery_ticket"
 
 # 这些文件一变，我们就要重新评估：补丁目标、依赖栈、彩种配置
-WATCHED = ("run_predict.py", "requirements.txt", "config.py", "modeling.py", "get_data.py")
+WATCHED = (
+    "src/config.py",
+    "src/data_fetcher.py",
+    "src/pipeline.py",
+    "src/modeling.py",
+    "src/preprocessing.py",
+    "src/common.py",
+    "requirements.txt",
+    "scripts/get_data.py",
+    "scripts/train.py",
+    "scripts/predict.py",
+)
 
 EXIT_OK, EXIT_ERROR, EXIT_CHANGED = 0, 1, 10
 
@@ -96,7 +106,6 @@ def get_text(url: str) -> str:
 
 
 def compare(old: str, new: str) -> dict:
-    """一次拿到 commits 与 files，避免重复请求（国内网络失败率不低）。"""
     data = get_json(f"{API}/compare/{old}...{new}")
     commits = [
         {
@@ -130,7 +139,6 @@ def check_patches(sha: str) -> list[dict]:
 
 
 def requirement_delta(sha: str, local_repo: Path | None) -> list[str]:
-    """新版 requirements.txt 里被我们替换掉的依赖是否变了。"""
     try:
         remote = get_text(f"{RAW}/{sha}/requirements.txt")
     except Exception:  # noqa: BLE001
@@ -143,17 +151,11 @@ def requirement_delta(sha: str, local_repo: Path | None) -> list[str]:
         m = re.match(r"^([A-Za-z0-9_.-]+)", line)
         if m:
             pins[m.group(1).lower()] = line
-    watched = ("tensorflow", "tensorflow-cpu", "tensorflow-addons", "keras", "numpy", "protobuf")
+    watched = ("tensorflow", "tensorflow-cpu", "keras", "numpy", "pandas", "protobuf")
     return [pins[k] for k in watched if k in pins]
 
 
 def read_lock(ref: str, lock_path: str | None):
-    """按优先级取锁文件：--lock 指定文件 > git ref（如 origin/main）> 工作区本地 upstream.lock.json。
-
-    目的：锁基准不再由「脚本位置 / 当前工作区分支」隐式决定，巡检结论不随 checkout 的分支漂移。
-    旧调用方式（不传任何参数）依然可用：读不到 ref 时回退到脚本同目录的本地锁文件。
-    返回 (lock_dict, source_desc)。
-    """
     if lock_path:
         p = Path(lock_path).expanduser()
         return json.loads(p.read_text(encoding="utf-8")), f"file:{p}"
@@ -197,7 +199,6 @@ def main() -> int:
     now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
     if head == pinned:
-        # 无变化时不要回写锁文件：每周巡检都改 checked_at 会让工作区永远处于脏状态。
         if args.json:
             print(json.dumps({"changed": False, "sha": head, "checked_at": now, "lock_source": lock_source}, ensure_ascii=False))
         else:
@@ -241,7 +242,7 @@ def main() -> int:
             mark = {"appliable": "✓", "already-fixed": "=", "broken": "✗", "unknown": "?"}[p["state"]]
             log(f"  {mark} {p['file']}: {p['detail']}")
         if reqs:
-            log(f"[upstream] 上游依赖钉版本：{', '.join(reqs)}（需对照本项目的 WIN_STACK 是否仍兼容）")
+            log(f"[upstream] 上游依赖钉版本：{', '.join(reqs)}（需对照本项目的运行时依赖是否仍兼容）")
         broken = [p["label"] for p in patches if p["state"] == "broken"]
         if broken:
             log(f"[upstream] ⚠ 需要修复的补丁：{'; '.join(broken)}")

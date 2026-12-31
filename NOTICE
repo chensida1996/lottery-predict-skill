@@ -1,36 +1,42 @@
 NOTICE — 版权与来源归属
 ========================
 
-本项目（lottery-predict-skill）是一个「编排 + 打分」层（skill wrapper），
+本项目（lottery-predict-skill）是一个「编排 + 补丁 + 打分」层（skill wrapper），
 上游研究项目为：
 
-    项目：predict_Lottery_ticket
-    作者：zepen（https://github.com/zepen）
-    地址：https://github.com/zepen/predict_Lottery_ticket
-    默认分支：master
+    项目：predict_Lottery_ticket（彩票AI预测系统 v2.0）
+    作者：KittenCN（https://github.com/KittenCN）
+    地址：https://github.com/KittenCN/predict_Lottery_ticket
+    默认分支：main
+    锁定提交：6cf60bb730e78e5e77ab0fdcd151fced9f19385a
+    许可证：GPL-3.0（GNU General Public License v3.0）
 
 一、本仓库不包含上游代码
 ------------------------
-上游仓库未提供任何开源许可证（无 LICENSE 文件，GitHub API 的 license 字段为
-null），即默认「保留所有权利」。因此本仓库**不复制、不打包、不再分发**上游的
-任何源代码或数据。
+上游以 GPL-3.0 发布。为保持技能包轻量且不把上游源码混入本仓库分发，本仓库
+**不复制、不打包、不再分发**上游的任何源代码或数据。
 
 `scripts/lottery.py setup` 会在用户本机运行时用 `git clone` 从上述地址拉取上游
-代码到本地工作目录（默认 `./work/repo`），该副本只存在于用户机器上，不进入本
-仓库、不随本仓库分发。
+代码到本地工作目录（默认 `./work/repo`），并切换到锁定提交，该副本只存在于
+用户机器上，不进入本仓库、不随本仓库分发。
 
-上游的版权归原作者 zepen 所有。本项目不对上游代码主张任何权利，也未改变其
-许可状态。
+上游代码的版权归原作者 KittenCN 所有，并按 GPL-3.0 授权。用户在本机克隆、
+运行、修改上游副本时，应遵守 GPL-3.0 的条款；本仓库的 `setup` 对上游副本应用
+的补丁属于本机修改，修改后的上游副本仍受 GPL-3.0 约束。
 
 二、本仓库原创的部分
 --------------------
-`SKILL.md`、`scripts/lottery.py`、`scripts/_check_eval.py` 及文档为本项目原创，
-用于：组织上游的安装与运行流程、修补上游的已知缺陷、以及用正确的统计口径对
-模型结果打分。
+`SKILL.md`、`scripts/lottery.py`、`scripts/_check_eval.py`、`scripts/_predict_export.py`、
+`scripts/check_upstream.py` 及文档为本项目原创，用于：组织上游的安装与运行流程、
+修补上游的已知缺陷、导出兼容 JSON、以及用正确的统计口径对模型结果打分。
 
 原创部分以 MIT 许可证发布（见仓库根目录 `LICENSE`），Copyright (c) 2026 chensida1996。
 该 MIT 许可**不覆盖**上游代码，也不授予对上游代码的任何权利。
 
-三、免责
+三、与上游的关系
+----------------
+本项目不是上游的官方版本，与 KittenCN 无隶属、合作或背书关系。
+
+四、免责
 --------
 本项目仅用于技术研究与娱乐，不构成任何投注建议。彩票开奖是独立随机事件。

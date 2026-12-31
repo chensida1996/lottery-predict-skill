@@ -1,10 +1,11 @@
 # lottery-predict-skill
 
-A reproducible experiment harness and honest evaluation layer for the LSTM + CRF lottery
-sequence model from **[zepen/predict_Lottery_ticket](https://github.com/zepen/predict_Lottery_ticket)**.
+A reproducible experiment harness and honest evaluation layer for the LSTM lottery
+sequence model from **[KittenCN/predict_Lottery_ticket](https://github.com/KittenCN/predict_Lottery_ticket)**
+(v2.0).
 
 > **This is not a predictor and not a number-picking tool.** The upstream README says "for
-> entertainment only". The value here is running the network end to end and then computing,
+> study and research only". The value here is running the network end to end and then computing,
 > with correct statistics, whether it actually beats random chance.
 
 ## What it does
@@ -13,63 +14,59 @@ Five commands wrap the whole pipeline:
 
 ```bash
 python scripts/lottery.py setup                       # clone upstream + patch + create Python 3.11 env
-python scripts/lottery.py data    --name ssq          # download historical draws
-python scripts/lottery.py train   --name ssq --split 0.7
-python scripts/lottery.py predict --name ssq
-python scripts/lottery.py check   --name ssq --split 0.7   # honest scoring vs. random baseline
+python scripts/lottery.py data    --name ssq          # full history + 500.com/17500.cn dual-source check
+python scripts/lottery.py train   --name ssq          # defaults: window=5 batch=32 red/blue epochs=10 seed=42
+python scripts/lottery.py predict --name ssq --json-out ../pred_ssq_latest.json
+python scripts/lottery.py check   --name ssq          # walk-forward out-of-time scoring
 ```
 
-Plays: `ssq` (Double Color Ball), `dlt` (Super Lotto), `qlc` (Seven Happy Numbers).
+Plays: `ssq` (Double Color Ball), `dlt` (Super Lotto).
 
 ## Relationship to upstream
 
 **This is not an official version of the upstream project and has no affiliation with or
 endorsement from its author.**
 
-- Upstream: https://github.com/zepen/predict_Lottery_ticket — author: **zepen**
-- Upstream license: **none** (no LICENSE file; GitHub reports no detected license, i.e. all
-  rights reserved)
-- This repository therefore **does not copy, bundle, or redistribute any upstream code**.
-  `setup` clones upstream into `./work/repo` **at runtime, on your own machine**. All upstream
-  copyright remains with its author. See [NOTICE](NOTICE).
+- Upstream: https://github.com/KittenCN/predict_Lottery_ticket — author: **KittenCN**
+- Upstream version: v2.0, pinned commit `6cf60bb730e78e5e77ab0fdcd151fced9f19385a`
+- Upstream license: **GPL-3.0**
+- This repository **does not copy, bundle, or redistribute any upstream code**.
+  `setup` clones upstream into `./work/repo` **at runtime, on your own machine** and checks out
+  the pinned commit. All upstream copyright remains with its author. See [NOTICE](NOTICE).
 
-## Differences from upstream
+## Runtime patches vs upstream
 
-1. **Fixes a crash**: the `ssq` branch of `run_predict.py` reads `m_args["sequence_len"]`, but
-   `config.py` only defines `red_sequence_len` for `ssq`, so prediction raises `KeyError` and the
-   broad `except` masks it as "model failed to load".
-2. **Working dependency stack on Windows**: upstream pins `tensorflow-addons==0.23.0`, which has
-   no Windows wheels; `setup` falls back to `tensorflow-cpu==2.12.0 / keras==2.12.0 /
-   tensorflow-addons==0.20.0 / numpy==1.23.5` on `win32` only.
-3. **Correct evaluation**: upstream compares predictions with ground truth *position by
-   position*, but lottery numbers are unordered sets, so its printed hit rates are meaningless
-   (red 7.89%, blue 0.0%). `check` uses **set intersection** plus the **hypergeometric random
-   baseline** and reports `z` / `p`. `|z| < 1.96` ⇒ indistinguishable from random ⇒ no signal.
-
-Note: 500.com history is in reverse chronological order, so upstream's "test set" (the tail of
-the data) is actually the *oldest* draws — it is not an out-of-time evaluation. `check` prints
-the evaluation range explicitly.
+1. **Full history fetch**: upstream requests `history.shtml` for ssq/dlt and gets only the latest
+   30 draws. The patch uses `newinc/history.php` (about 3547 ssq draws / 2968 dlt draws).
+2. **Dual-source latest-draw check**: after downloading, the latest 500.com row is compared with
+   the last line of `data.17500.cn/ssq_asc.txt` or `dlt_asc.txt`; a mismatch raises an error.
+3. **DLT back-zone dedupe**: upstream argmaxes each of the two back numbers independently and can
+   repeat; the patch greedily picks distinct numbers and validates counts/ranges/uniqueness.
+4. **Fixed seed**: `LOTTERY_SEED` (default 42, override with `--seed`) fixes Python/NumPy/TensorFlow
+   seeds and the shuffle seed.
+5. **Honest scoring**: `check` runs walk-forward out-of-time validation: for each recent draw it
+   trains/updates only on prior draws and predicts the next one; it reports set-intersection hits,
+   hypergeometric random baseline, `z` / two-sided `p`, separately for front/back zones, and
+   repeats over multiple seeds.
 
 ## Requirements
 
 Python 3.11 (pulled automatically by `uv`), [`uv`](https://docs.astral.sh/uv/), and `git`.
 First install downloads roughly 600 MB – 1 GB; disk usage about 2 GB. Data download requires
-access to `datachart.500.com`.
+access to `datachart.500.com` and `data.17500.cn`.
 
-## Reference result (2026-11-27, Windows, full SSQ history)
+## Predict JSON
 
-Red-ball set hits per draw **1.055** vs. random baseline **1.091** (z = −1.35, p = 0.18);
-blue-ball hit rate **5.68%** vs. **6.25%** (z = −0.76, p = 0.45). Verdict: **no signal**, which
-is exactly what this baseline should produce. Single runs vary a lot (`epochs=1`), so repeat
-several times before drawing conclusions.
+Compatible with the previous local-adapter structure: `predict_issue`, `single_prediction`,
+`groups` (exactly one group with `source/red/blue`), optional `red_ranking/red_scores/blue_ranking/blue_scores`.
 
 ## License and attribution
 
 - **Original parts of this repository** (`SKILL.md`, `scripts/`, docs): [MIT License](LICENSE),
   `Copyright (c) 2026 chensida1996`.
-- **Upstream** `zepen/predict_Lottery_ticket`: **no license**, all rights reserved by author
-  zepen. Its code is **not in this repository**, and this project's MIT license does **not**
-  cover it or grant any rights over it. No upstream code is redistributed here.
+- **Upstream** `KittenCN/predict_Lottery_ticket`: **GPL-3.0**, copyright KittenCN. Its code is
+  **not in this repository**, and this project's MIT license does **not** cover it or grant any
+  rights over it. Local modifications to the cloned upstream copy remain under GPL-3.0.
 
 ## Disclaimer
 
