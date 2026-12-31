@@ -64,10 +64,11 @@ def pick_window(code: str, requested: int | None, default_window: int) -> int:
 
 
 def scores_and_ranking(probs: np.ndarray, num_classes: int) -> tuple[list[str], dict[str, float]]:
-    per_class = np.max(np.asarray(probs, dtype=float), axis=0)
+    # 与现有 local-adapter 一致：各球位 softmax 概率的均值（描述模型内部倾斜，不是中奖概率）
+    per_class = np.mean(np.asarray(probs, dtype=float), axis=0)
     numbers = list(range(1, num_classes + 1))
-    scores = {f"{n:02d}": round(float(per_class[n - 1]), 6) for n in numbers}
     ranking = sorted(numbers, key=lambda n: (-per_class[n - 1], n))
+    scores = {f"{n:02d}": round(float(per_class[n - 1]), 6) for n in ranking}
     return [f"{n:02d}" for n in ranking], scores
 
 
@@ -140,7 +141,7 @@ def main() -> None:
         "groups": [
             {
                 "group": 1,
-                "source": "lstm_argmax",
+                "source": "lstm_softmax_argmax",
                 "red": [f"{v:02d}" for v in red_vals],
                 "blue": [f"{v:02d}" for v in blue_vals],
                 "has_duplicate": False,
@@ -150,6 +151,8 @@ def main() -> None:
         "red_scores": red_scores,
         "blue_ranking": blue_ranking,
         "blue_scores": blue_scores,
+        "engine": "KittenCN/predict_Lottery_ticket@6cf60bb",
+        "window_size": window,
     }
 
     text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"

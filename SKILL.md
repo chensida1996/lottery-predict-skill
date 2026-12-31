@@ -66,7 +66,7 @@ python scripts/lottery.py check --name ssq
   "predict_issue": "26151",
   "single_prediction": { "红球_1": 5, "红球_2": 7, "...": 0, "蓝球": 3 },
   "groups": [
-    { "group": 1, "source": "lstm_argmax", "red": ["05", "07", "..."], "blue": ["03"], "has_duplicate": false }
+    { "group": 1, "source": "lstm_softmax_argmax", "red": ["05", "07", "..."], "blue": ["03"], "has_duplicate": false }
   ],
   "red_ranking": ["..."],
   "red_scores": { "01": 0.1, "...": 0.1 },
@@ -76,8 +76,8 @@ python scripts/lottery.py check --name ssq
 ```
 
 - `groups` 固定只输出 **1 组**，含 `source/red/blue`；不生成次优组，不做五段切分。
-- `red_ranking/red_scores/blue_ranking/blue_scores` 可选，来自模型各类别概率（同一位置取最大概率后排序）。
-- 下游归档/复盘/飞书写入脚本可继续读取 `predict_issue`、`groups[].red/blue`、`single_prediction`。
+- `red_ranking/red_scores/blue_ranking/blue_scores` 可选，来自各球位 softmax 概率的均值（只描述模型内部倾斜，不是中奖概率）。
+- 附带 `engine` 与 `window_size` 便于溯源；下游归档/复盘/飞书写入脚本可继续读取 `predict_issue`、`groups[].red/blue`、`single_prediction`。
 
 `check` 是**滚动时间外**打分，不是样本内评估：
 

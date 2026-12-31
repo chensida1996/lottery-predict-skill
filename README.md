@@ -97,7 +97,7 @@ python scripts/lottery.py check --name ssq
 # 可覆盖：--draws 5 --seeds 42,43,44 --window 5 --batch 32 --red-epochs 10 --blue-epochs 10
 ```
 
-`predict` 输出兼容原 local-adapter 的 JSON：`predict_issue`、`single_prediction`、`groups`（固定 1 组，含 `source/red/blue`）、可选 `red_ranking/red_scores/blue_ranking/blue_scores`。下游归档/复盘/飞书写入脚本无需改动。
+`predict` 输出兼容原 local-adapter 的 JSON：`predict_issue`、`single_prediction`、`groups`（固定 1 组，含 `source/red/blue`）、可选 `red_ranking/red_scores/blue_ranking/blue_scores`，并附带 `engine` 与 `window_size`。下游归档/复盘/飞书写入脚本无需改动。
 
 `check` 的结论规则：`|z| < 1.96`（p > 0.05）→ 与随机不可区分，**无信号**；`1.96 ≤ |z| < 2.58` → 接近但不足以排除巧合；`|z| ≥ 2.58` 也必须在互不重叠的时间窗口独立复验，多重比较会抬高假阳性。
 

@@ -199,8 +199,11 @@ def get_current_issue(code: str, client: Optional[LotteryHttpClient] = None) -> 
         buffer = min(len(features), max(batch_size * 4, 256))
         ds = ds.shuffle(buffer)
     return ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)''',
-        '''def _seed_everything() -> int:
-    seed = int(os.environ.get("LOTTERY_SEED", "42"))
+        '''def _seed_everything() -> Optional[int]:
+    raw = os.environ.get("LOTTERY_SEED")
+    if not raw:
+        return None
+    seed = int(raw)
     random.seed(seed)
     np.random.seed(seed)
     tf.keras.utils.set_random_seed(seed)
@@ -216,10 +219,13 @@ def _build_tf_dataset(
     ds = tf.data.Dataset.from_tensor_slices((features, labels))
     if shuffle:
         buffer = min(len(features), max(batch_size * 4, 256))
-        seed = int(os.environ.get("LOTTERY_SEED", "42"))
-        ds = ds.shuffle(buffer, seed=seed, reshuffle_each_iteration=False)
+        raw = os.environ.get("LOTTERY_SEED")
+        if raw:
+            ds = ds.shuffle(buffer, seed=int(raw), reshuffle_each_iteration=False)
+        else:
+            ds = ds.shuffle(buffer)
     return ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)''',
-        "固定随机种子（LOTTERY_SEED，默认 42）并固定 shuffle 种子",
+        "按 LOTTERY_SEED 固定随机种子与 shuffle 种子（未设置环境变量时保留外部种子）",
     ),
     (
         "src/pipeline.py",
@@ -228,10 +234,11 @@ def _build_tf_dataset(
     df = load_history(cfg.code)''',
         '''    ensure_runtime_directories()
     seed = _seed_everything()
-    logger.info("随机种子: {}", seed)
+    if seed is not None:
+        logger.info("随机种子: {}", seed)
     cfg: LotteryModelConfig = get_lottery_config(code)
     df = load_history(cfg.code)''',
-        "训练入口调用固定随机种子",
+        "训练入口在设置 LOTTERY_SEED 时固定随机种子",
     ),
     (
         "src/pipeline.py",
