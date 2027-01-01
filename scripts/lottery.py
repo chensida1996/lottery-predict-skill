@@ -107,6 +107,18 @@ def _build_history_url(config: LotteryModelConfig, start: Optional[int], end: Op
     ),
     (
         "src/data_fetcher.py",
+        '''        record = {"期数": issue}
+        if config.code == "ssq":''',
+        '''        record = {"期数": issue}
+        if config.code in {"ssq", "dlt"} and len(tds) >= 9:
+            draw_date = tds[-1].get_text(strip=True)
+            if len(draw_date) >= 10 and draw_date[4] == "-" and draw_date[7] == "-":
+                record["开奖日期"] = draw_date[:10]
+        if config.code == "ssq":''',
+        "解析并保存开奖日期列（供跨年期号推算）",
+    ),
+    (
+        "src/data_fetcher.py",
         "def get_current_issue(code: str, client: Optional[LotteryHttpClient] = None) -> str:",
         '''def _normalize_issue_value(value) -> str:
     s = str(value).strip()

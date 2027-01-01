@@ -59,6 +59,9 @@ python scripts/lottery.py check   --name ssq           # 滚动时间外诚实�
 **5. 重写诚实打分**
 `check` 不再看上游的逐位置准确率，而是做**滚动时间外检验**：按时间顺序取最近 N 期，每期只用该期之前的数据训练/更新并预测下一期；用集合交集命中、超几何随机基线、`z` / 双侧 `p` 分前区/后区分开报告，并跑多个随机种子看分布。
 
+**6. 跨年期号推算**
+`predict` 的 `predict_issue` 由 `_issue_utils.next_issue` 计算：读取最新一期开奖日期（数据日期列、核验元数据或 500.com 最新页）并按开奖周历（双色球周二/四/日，大乐透周一/三/六）找到下一开奖日，跨年时年度序号重置为 `001`。5 位期号 `26151`（2026-12-31）→ `27001`，7 位期号 `2026151` → `2027001`；跨年首期 `27001` → `27002`。`scripts/check_upstream.py --json` 的 `cross_year_fix` 会校验 8 个用例并防止旧的 `int + 1` 逻辑回退。
+
 ---
 
 ## 环境要求
@@ -112,7 +115,8 @@ lottery-predict-skill/
 │   ├── lottery.py        # 驱动：setup / data / train / predict / check
 │   ├── _predict_export.py# 导出兼容 JSON（1 组 + 排序/分数）
 │   ├── _check_eval.py    # 滚动时间外诚实打分
-│   ├── check_upstream.py # 巡检：上游有没有更新、补丁会不会失效
+│   ├── _issue_utils.py   # 跨年期号推算（next_issue）
+│   ├── check_upstream.py # 巡检：上游有没有更新、补丁会不会失效、跨年守卫
 │   └── schedule-checks/
 │       └── lottery-predict-skill.mjs   # 定时任务的前置闸门
 ├── upstream.lock.json    # 锁定的 KittenCN 上游提交

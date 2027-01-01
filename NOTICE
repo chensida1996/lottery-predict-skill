@@ -27,7 +27,7 @@ NOTICE — 版权与来源归属
 二、本仓库原创的部分
 --------------------
 `SKILL.md`、`scripts/lottery.py`、`scripts/_check_eval.py`、`scripts/_predict_export.py`、
-`scripts/check_upstream.py` 及文档为本项目原创，用于：组织上游的安装与运行流程、
+`scripts/_issue_utils.py`、`scripts/check_upstream.py` 及文档为本项目原创，用于：组织上游的安装与运行流程、
 修补上游的已知缺陷、导出兼容 JSON、以及用正确的统计口径对模型结果打分。
 
 原创部分以 MIT 许可证发布（见仓库根目录 `LICENSE`），Copyright (c) 2026 chensida1996。

@@ -13,9 +13,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
+import urllib.request
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 sys.path.insert(0, os.getcwd())
 try:
     import src.bootstrap  # noqa: F401
@@ -28,6 +33,7 @@ from src.config import PATHS, ensure_runtime_directories, get_lottery_config
 from src.data_fetcher import load_history
 from src.pipeline import load_trained_models
 from src.preprocessing import prepare_training_arrays
+from _issue_utils import next_issue
 
 
 def greedy_distinct(probs: np.ndarray, count: int) -> list[int]:
@@ -81,11 +87,133 @@ def validate_numbers(values: list[int], count: int, high: int, label: str) -> No
         raise ValueError(f"{label} 超出范围 1..{high}：{values}")
 
 
+def _norm_issue5(value) -> str:
+    digits = re.sub(r"\D", "", str(value or ""))
+    if len(digits) == 7:
+        digits = digits[-5:]
+    return digits.zfill(5) if digits.isdigit() else digits
+
+
+def _norm_date(value) -> str | None:
+    m = re.search(r"\d{4}-\d{2}-\d{2}", str(value or ""))
+    if not m:
+        return None
+    try:
+        from datetime import datetime
+
+        datetime.strptime(m.group(0), "%Y-%m-%d")
+        return m.group(0)
+    except ValueError:
+        return None
+
+
+def _date_from_df(df, current_issue: str) -> str | None:
+    if df is None or getattr(df, "empty", True) or "期数" not in df.columns:
+        return None
+    for col in ("开奖日期", "日期", "date"):
+        if col in df.columns:
+            try:
+                rows = df[df["期数"].map(_norm_issue5) == _norm_issue5(current_issue)]
+            except Exception:
+                continue
+            if not rows.empty:
+                value = _norm_date(rows.iloc[-1][col])
+                if value:
+                    return value
+    return None
+
+
+def _date_from_sidecar(code: str, current_issue: str) -> str | None:
+    data_root = Path(PATHS["data"])
+    candidates: list[Path] = []
+    for base in (data_root / code, data_root):
+        if not base.exists():
+            continue
+        meta = base / "sync_meta.json"
+        if meta.exists():
+            candidates.append(meta)
+        candidates.extend(sorted(base.glob(f"sync_verify_{code}_*.json"), reverse=True))
+    target = _norm_issue5(current_issue)
+    for path in candidates:
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        latest_draw = meta.get("latest_draw") if isinstance(meta, dict) else None
+        issue = meta.get("latest_issue") if isinstance(meta, dict) else None
+        if not issue and isinstance(latest_draw, dict):
+            issue = latest_draw.get("issue")
+        if issue and _norm_issue5(issue) != target:
+            continue
+        for raw in (
+            meta.get("latest_date") if isinstance(meta, dict) else None,
+            latest_draw.get("date") if isinstance(latest_draw, dict) else None,
+        ):
+            value = _norm_date(raw)
+            if value:
+                return value
+    return None
+
+
+def _date_from_500(code: str, current_issue: str) -> str | None:
+    url = (
+        f"https://datachart.500.com/{code}/history/newinc/history.php"
+        f"?start={current_issue}&end={current_issue}&limit=10"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+            "Referer": f"https://datachart.500.com/{code}/history/history.shtml",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        html = resp.read().decode("utf-8", "replace")
+    target = _norm_issue5(current_issue)
+    for tr in re.findall(r"<tr[^>]*>.*?</tr>", html, re.S | re.I):
+        cells = [
+            re.sub(r"<[^>]+>", "", cell).replace("&nbsp;", " ").strip()
+            for cell in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S | re.I)
+        ]
+        if not cells or _norm_issue5(cells[0]) != target:
+            continue
+        for cell in cells:
+            value = _norm_date(cell)
+            if value:
+                return value
+    return None
+
+
+def resolve_latest_date(df, code: str, current_issue: str, explicit: str | None = None) -> str | None:
+    """解析最新一期开奖日期：显式参数 → 数据日期列 → 本地核验元数据 → 500.com 最新页。"""
+    if explicit:
+        value = _norm_date(explicit)
+        if not value:
+            raise SystemExit(f"--latest-date 格式异常：{explicit}（应为 YYYY-MM-DD）")
+        return value
+    value = _date_from_df(df, current_issue)
+    if value:
+        return value
+    value = _date_from_sidecar(code, current_issue)
+    if value:
+        return value
+    try:
+        return _date_from_500(code, current_issue)
+    except Exception as exc:  # noqa: BLE001
+        print(
+            f"[predict_export] 提示：取不到最新开奖日期（{exc}），将按当前年份/期号兜底推算下一期",
+            file=sys.stderr,
+            flush=True,
+        )
+        return None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="导出 KittenCN 下一期预测 JSON")
     ap.add_argument("--name", required=True, help="ssq / dlt")
     ap.add_argument("--window", type=int, default=None)
     ap.add_argument("--out", default=None, help="JSON 输出路径")
+    ap.add_argument("--latest-date", default=None, help="最新一期开奖日期 YYYY-MM-DD（默认自动解析）")
     args = ap.parse_args()
 
     code = args.name.lower().strip()
@@ -119,7 +247,8 @@ def main() -> None:
     if not issues:
         raise SystemExit("历史数据中没有有效期号")
     current_issue = f"{max(issues):05d}"
-    predict_issue = f"{max(issues) + 1:05d}"
+    latest_date = resolve_latest_date(df, code, current_issue, args.latest_date)
+    predict_issue = next_issue(current_issue, latest_date, code)
 
     single_prediction: dict[str, int] = {}
     for i, v in enumerate(red_vals, start=1):

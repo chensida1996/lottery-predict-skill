@@ -48,6 +48,12 @@ endorsement from its author.**
    trains/updates only on prior draws and predicts the next one; it reports set-intersection hits,
    hypergeometric random baseline, `z` / two-sided `p`, separately for front/back zones, and
    repeats over multiple seeds.
+6. **Cross-year issue numbering**: `predict_issue` comes from `_issue_utils.next_issue`. It reads
+   the latest draw date (CSV date column, verification metadata, or 500.com latest page), finds the
+   next draw day by the play's weekly schedule (ssq Tue/Thu/Sun, dlt Mon/Wed/Sat), and resets the
+   yearly sequence to `001` when crossing into a new year. 5-digit `26151` (2026-12-31) → `27001`,
+   7-digit `2026151` → `2027001`; `27001` → `27002`. `scripts/check_upstream.py --json` exposes a
+   `cross_year_fix` guard (8 cases) so the old `int + 1` logic cannot regress.
 
 ## Requirements
 

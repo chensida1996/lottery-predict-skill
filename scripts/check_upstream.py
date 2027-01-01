@@ -58,6 +58,48 @@ WATCHED = (
 
 EXIT_OK, EXIT_ERROR, EXIT_CHANGED = 0, 1, 10
 
+CROSS_YEAR_CASES = (
+    # (最新期号, 开奖日期, 彩种, 期望下一期)
+    ("2026151", "2026-12-31", "ssq", "2027001"),
+    ("2026150", "2026-12-29", "ssq", "2026151"),
+    ("2027001", "2027-01-03", "ssq", "2027002"),
+    ("26151", "2026-12-31", "ssq", "27001"),
+    ("26150", "2026-12-29", "ssq", "26151"),
+    ("27001", "2027-01-03", "ssq", "27002"),
+    ("26150", "2026-12-30", "dlt", "27001"),
+    ("26151", "2026-12-31", "dlt", "27001"),
+)
+
+
+def check_cross_year_fix() -> dict:
+    """回归守卫：跨年 next_issue 修复与导出脚本调用必须存在且通过用例，防止上游/脚本改动回退。"""
+    try:
+        from _issue_utils import next_issue
+
+        for latest_issue, latest_date, code, expected in CROSS_YEAR_CASES:
+            got = next_issue(latest_issue, latest_date, code)
+            if got != expected:
+                return {
+                    "ok": False,
+                    "error": f"next_issue({latest_issue}, {latest_date}, {code}) = {got}，应为 {expected}",
+                }
+        script = Path(__file__).with_name("_predict_export.py").read_text(encoding="utf-8")
+        if "predict_issue = next_issue(current_issue, latest_date, code)" not in script:
+            return {
+                "ok": False,
+                "error": "_predict_export.py 未调用 next_issue(current_issue, latest_date, code)",
+            }
+        if re.search(r"max\(issues\)\s*\+\s*1", script) or re.search(
+            r"int\([^)\n]*issue[^)\n]*\)\s*\+\s*1", script, re.I
+        ):
+            return {
+                "ok": False,
+                "error": "_predict_export.py 仍存在期号 int(...)+1 的跨年旧逻辑",
+            }
+        return {"ok": True, "cases": len(CROSS_YEAR_CASES)}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+
 
 def log(msg: str) -> None:
     print(msg, flush=True)
@@ -182,6 +224,11 @@ def main() -> int:
     ap.add_argument("--lock", default=None, help="锁文件路径（给出时优先于 --ref）")
     args = ap.parse_args()
 
+    guard = check_cross_year_fix()
+    if not guard["ok"]:
+        log(f"[upstream] ✗ 跨年 next_issue 回归守卫失败：{guard['error']}")
+        return EXIT_ERROR
+
     try:
         lock, lock_source = read_lock(args.ref, args.lock)
     except Exception as exc:  # noqa: BLE001
@@ -200,9 +247,16 @@ def main() -> int:
 
     if head == pinned:
         if args.json:
-            print(json.dumps({"changed": False, "sha": head, "checked_at": now, "lock_source": lock_source}, ensure_ascii=False))
+            print(json.dumps({
+                "changed": False,
+                "sha": head,
+                "checked_at": now,
+                "lock_source": lock_source,
+                "cross_year_fix": guard,
+            }, ensure_ascii=False))
         else:
             log(f"[upstream] 无变化，仍停在 {head[:7]}（{lock.get('date', '?')}）")
+            log(f"[upstream] 跨年守卫通过：{guard['cases']} 个用例")
         return EXIT_OK
 
     try:
@@ -226,6 +280,7 @@ def main() -> int:
         "upstream_requirements": reqs,
         "checked_at": now,
         "lock_source": lock_source,
+        "cross_year_fix": guard,
     }
 
     if args.json:
